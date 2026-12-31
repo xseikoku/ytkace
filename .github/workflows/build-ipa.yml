@@ -61,7 +61,19 @@ jobs:
       - uses: levibostian/action-hide-sensitive-inputs@v1
 
       - name: Setup
-        run: brew install ldid dpkg
+        run: |
+          # The runner image points bin/openssl at openssl@1.1 with a symlink
+          # that Homebrew does not own. It blocks linking openssl@3 and makes
+          # brew exit 1 even though ldid and dpkg install fine.
+          link="$(brew --prefix)/bin/openssl"
+          if [[ -L "$link" && "$(readlink "$link")" == *openssl@1.1* ]]; then
+            rm "$link"
+          fi
+          brew install ldid dpkg || echo "::warning::brew exited non-zero, checking the tools directly"
+          # Fail here only if a tool is really missing or broken.
+          test -x "$(brew --prefix)/bin/ldid"
+          otool -L "$(brew --prefix)/bin/ldid"
+          dpkg-deb --version
 
       - name: YouTube
         env:
